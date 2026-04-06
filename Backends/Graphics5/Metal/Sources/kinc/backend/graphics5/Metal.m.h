@@ -137,7 +137,9 @@ void kinc_g5_end(int window) {}
 bool kinc_g5_swap_buffers(void) {
 	if (command_buffer != nil && render_command_encoder != nil) {
 		[render_command_encoder endEncoding];
+#ifndef HEADLESS_MODE
 		[command_buffer presentDrawable:drawable];
+#endif
 		[command_buffer commit];
 	}
 	drawable = nil;

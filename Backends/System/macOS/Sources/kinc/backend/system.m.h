@@ -57,6 +57,27 @@ static struct HIDManager *hidManager;
 };*/
 
 #ifdef KINC_METAL
+#ifdef HEADLESS_MODE
+static id<MTLDevice> headlessDevice = nil;
+static id<MTLCommandQueue> headlessQueue = nil;
+static id<MTLLibrary> headlessLibrary = nil;
+
+CAMetalLayer *getMetalLayer(void) {
+	return nil;
+}
+
+id getMetalDevice(void) {
+	return headlessDevice;
+}
+
+id getMetalLibrary(void) {
+	return headlessLibrary;
+}
+
+id getMetalQueue(void) {
+	return headlessQueue;
+}
+#else
 CAMetalLayer *getMetalLayer(void) {
 	return [view metalLayer];
 }
@@ -73,8 +94,10 @@ id getMetalQueue(void) {
 	return [view metalQueue];
 }
 #endif
+#endif
 
 bool kinc_internal_handle_messages(void) {
+#ifndef HEADLESS_MODE
 	NSEvent *event = [myapp nextEventMatchingMask:NSEventMaskAny
 	                                    untilDate:[NSDate distantPast]
 	                                       inMode:NSDefaultRunLoopMode
@@ -88,6 +111,7 @@ bool kinc_internal_handle_messages(void) {
 	if (!window.visible) {
 		[NSThread sleepForTimeInterval:1.0 / 60];
 	}
+#endif
 	return true;
 }
 
@@ -97,6 +121,7 @@ void swapBuffersMac(int windowId) {
 #endif
 }
 
+#ifndef HEADLESS_MODE
 static int createWindow(kinc_window_options_t *options) {
 	int width = options->width / [[NSScreen mainScreen] backingScaleFactor];
 	int height = options->height / [[NSScreen mainScreen] backingScaleFactor];
@@ -130,6 +155,7 @@ static int createWindow(kinc_window_options_t *options) {
 
 	return windowCounter++;
 }
+#endif
 
 int kinc_count_windows(void) {
 	return windowCounter;
@@ -158,6 +184,7 @@ void kinc_window_set_close_callback(int window, bool (*callback)(void *), void *
 	windows[window].closeCallbackData = data;
 }
 
+#ifndef HEADLESS_MODE
 static void addMenubar(void) {
 	NSString *appName = [[NSProcessInfo processInfo] processName];
 
@@ -173,9 +200,11 @@ static void addMenubar(void) {
 	[menubar addItem:appMenuItem];
 	[NSApp setMainMenu:menubar];
 }
+#endif
 
 int kinc_init(const char *name, int width, int height, kinc_window_options_t *win, kinc_framebuffer_options_t *frame) {
 	@autoreleasepool {
+#ifndef HEADLESS_MODE
 		myapp = [KincApplication sharedApplication];
 		[myapp finishLaunching];
 		[[NSRunningApplication currentApplication] activateWithOptions:(NSApplicationActivateAllWindows | NSApplicationActivateIgnoringOtherApps)];
@@ -184,6 +213,7 @@ int kinc_init(const char *name, int width, int height, kinc_window_options_t *wi
 		hidManager = (struct HIDManager *)malloc(sizeof(struct HIDManager));
 		HIDManager_init(hidManager);
 		addMenubar();
+#endif
 	}
 
 	// System::_init(name, width, height, &win, &frame);
@@ -205,7 +235,16 @@ int kinc_init(const char *name, int width, int height, kinc_window_options_t *wi
 		win->title = name;
 	}
 
+#ifdef HEADLESS_MODE
+	int windowId = 0;
+#ifdef KINC_METAL
+	headlessDevice = MTLCreateSystemDefaultDevice();
+	headlessQueue = [headlessDevice newCommandQueue];
+	headlessLibrary = [headlessDevice newDefaultLibrary];
+#endif
+#else
 	int windowId = createWindow(win);
+#endif
 	kinc_g4_internal_init();
 	kinc_g4_internal_init_window(windowId, frame->depth_bits, frame->stencil_bits, true);
 
