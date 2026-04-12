@@ -252,15 +252,23 @@ int kinc_init(const char *name, int width, int height, kinc_window_options_t *wi
 }
 
 int kinc_window_width(int window_index) {
+#ifdef HEADLESS_MODE
+	return 1;
+#else
 	NSWindow *window = windows[window_index].handle;
 	float scale = [window backingScaleFactor];
 	return [[window contentView] frame].size.width * scale;
+#endif
 }
 
 int kinc_window_height(int window_index) {
+#ifdef HEADLESS_MODE
+	return 1;
+#else
 	NSWindow *window = windows[window_index].handle;
 	float scale = [window backingScaleFactor];
 	return [[window contentView] frame].size.height * scale;
+#endif
 }
 
 NSWindow *kinc_get_mac_window_handle(int window_index) {

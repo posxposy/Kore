@@ -85,6 +85,36 @@ static void end_render_pass(void) {
 }
 
 void kinc_g5_begin(kinc_g5_render_target_t *renderTarget, int window) {
+#ifdef HEADLESS_MODE
+	static id<MTLTexture> dummyTexture = nil;
+	if (dummyTexture == nil) {
+		id<MTLDevice> device = getMetalDevice();
+		MTLTextureDescriptor *descriptor = [MTLTextureDescriptor new];
+		descriptor.textureType = MTLTextureType2D;
+		descriptor.width = 1;
+		descriptor.height = 1;
+		descriptor.pixelFormat = MTLPixelFormatBGRA8Unorm;
+		descriptor.usage = MTLTextureUsageRenderTarget;
+		dummyTexture = [device newTextureWithDescriptor:descriptor];
+	}
+	id<MTLTexture> texture = dummyTexture;
+
+	if (depthBits > 0 && depthTexture == nil) {
+		MTLTextureDescriptor *descriptor = [MTLTextureDescriptor new];
+		descriptor.textureType = MTLTextureType2D;
+		descriptor.width = 1;
+		descriptor.height = 1;
+		descriptor.depth = 1;
+		descriptor.pixelFormat = MTLPixelFormatDepth32Float_Stencil8;
+		descriptor.arrayLength = 1;
+		descriptor.mipmapLevelCount = 1;
+		descriptor.resourceOptions = MTLResourceStorageModePrivate;
+		descriptor.usage = MTLTextureUsageRenderTarget;
+		id<MTLDevice> device = getMetalDevice();
+		depthTexture = [device newTextureWithDescriptor:descriptor];
+		kinc_internal_metal_has_depth = true;
+	}
+#else
 	CAMetalLayer *metalLayer = getMetalLayer();
 	drawable = [metalLayer nextDrawable];
 
@@ -108,6 +138,7 @@ void kinc_g5_begin(kinc_g5_render_target_t *renderTarget, int window) {
 	}
 
 	id<MTLTexture> texture = drawable.texture;
+#endif
 	MTLRenderPassDescriptor *renderPassDescriptor = [MTLRenderPassDescriptor renderPassDescriptor];
 	renderPassDescriptor.colorAttachments[0].texture = texture;
 	renderPassDescriptor.colorAttachments[0].loadAction = MTLLoadActionClear;
